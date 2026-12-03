@@ -27,6 +27,13 @@ Nothing yet.
   printed both versions ("PC Tools 0.5.0 0.5.1 is installed"). It now unloads
   the old one first.
 
+### Added
+
+- CI now opens the real window. With `PCTOOLS_SMOKE_TEST=1` the shell opens,
+  waits for its startup work, closes itself and exits 1 if anything logged an
+  error; CI launches it twice from the compiled module. Both 0.5.0 and 0.5.1
+  passed every existing test with a window that would not open.
+
 ## [0.5.1] - 2026-11-17
 
 ### Changed
