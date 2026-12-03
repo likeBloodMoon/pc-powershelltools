@@ -23,6 +23,12 @@ Nothing yet.
   the window closes and startup errors still print there. A fresh process also
   means WinForms state left by an earlier window cannot break it. A shell test
   checks the shell is never invoked in-process again.
+- With the window open, the dashboard's first task failed with "Read this PC
+  failed: The property 'Adapters' cannot be found on this object", leaving the
+  adapter and drive lists empty. Task callbacks were handed `EndInvoke`'s
+  `PSDataCollection`, which Windows PowerShell 5.1 under strict mode would not
+  read the property through. Callbacks now get the object the task returned.
+  The same path served every task in the window.
 - After an update in a console that had the old version loaded, the installer
   printed both versions ("PC Tools 0.5.0 0.5.1 is installed"). It now unloads
   the old one first.

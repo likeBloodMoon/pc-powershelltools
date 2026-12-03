@@ -435,7 +435,14 @@ function Complete-ShellTask {
     param([Parameter(Mandatory)]$Task)
 
     try {
-        $result = $Task.Shell.EndInvoke($Task.Handle)
+        # EndInvoke returns a PSDataCollection, not what the task returned.
+        # Under Windows PowerShell 5.1 with strict mode, reading a property
+        # through it failed: the dashboard's $state.Adapters threw "property
+        # cannot be found" although the object had it. Hand callbacks what the
+        # task produced: one object as itself, otherwise a plain array (empty
+        # when there was no output, so @($x) in a callback stays empty).
+        $output = @($Task.Shell.EndInvoke($Task.Handle))
+        $result = if ($output.Count -eq 1) { $output[0] } else { , $output }
 
         $errors = @($Task.Shell.Streams.Error)
         foreach ($record in $errors) {
@@ -2445,13 +2452,12 @@ $form.Dispose()
 
 if ($script:SmokeTest) {
     if ($script:SmokeErrors.Count -gt 0) {
-        foreach ($message in $script:SmokeErrors) {
-            [Console]::Error.WriteLine("Smoke test error: $message")
-        }
-        exit 1
+        # A terminating error, not `exit 1`: under -File it still ends the
+        # process with exit code 1, and it also works when the file is run
+        # some other way.
+        throw "Smoke test failed:`n - $($script:SmokeErrors -join "`n - ")"
     }
     [Console]::Out.WriteLine("Smoke test passed: the window opened, finished its startup work and closed in $([int]$script:SmokeClock.Elapsed.TotalSeconds)s.")
-    exit 0
 }
 
 #endregion

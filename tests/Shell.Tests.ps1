@@ -177,6 +177,20 @@ Describe 'Shell structure' {
         $script:ShellText | Should -Match '\$boundScript @boundArguments'
     }
 
+    It 'hands task callbacks the task output, not the raw PSDataCollection' {
+        # Passing EndInvoke's collection straight through made the dashboard's
+        # first task fail under 5.1 strict mode. Found by the CI smoke test.
+        $script:ShellText | Should -Match '\$output = @\(\$Task\.Shell\.EndInvoke\(\$Task\.Handle\)\)'
+        $script:ShellText | Should -Not -Match '\$result = \$Task\.Shell\.EndInvoke'
+    }
+
+    It 'has a smoke-test mode that can never wait on a dialog' {
+        # CI has nobody to click "Close anyway?" or WinForms' error box.
+        $script:ShellText | Should -Match "PCTOOLS_SMOKE_TEST"
+        $script:ShellText | Should -Match '\$script:Sync\.Busy -and -not \$script:SmokeTest'
+        $script:ShellText | Should -Match 'add_ThreadException'
+    }
+
     It 'disposes the runspace pool when the window closes' {
         $script:ShellText | Should -Match '\$script:Pool\.Dispose\(\)'
     }
