@@ -50,6 +50,23 @@ jobs:
         shell: powershell
         run: ./build/Invoke-Build.ps1 -Task Compile
 
+      # Opens the real window from the compiled module, the way a user does,
+      # twice in one session. The shell's smoke-test mode closes it once its
+      # startup work is done and fails the step on any error. v0.5.0 and v0.5.1
+      # both shipped with a window that would not open; every test above passed.
+      - name: Open the window (smoke test)
+        shell: powershell
+        timeout-minutes: 6
+        env:
+          PCTOOLS_SMOKE_TEST: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Import-Module ./obj/PCTools/PCTools.psd1 -Force
+          Write-Host "Launching PC Tools $((Get-Module PCTools).Version), first window"
+          Start-PCTools
+          Write-Host 'Second window in the same session'
+          Start-PCTools
+
       # Published as an artifact rather than gated on: runner timing is noisy
       # enough that a hard threshold would fail for reasons unrelated to a
       # change. The numbers are still worth having on every run.

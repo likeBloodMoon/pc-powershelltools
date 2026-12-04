@@ -39,6 +39,14 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# Smoke-test mode, for CI only. With PCTOOLS_SMOKE_TEST=1 the window opens as
+# normal, waits for its startup work to finish, closes itself, and exits 1 if
+# anything logged an error on the way. That exercises the real startup path -
+# module import, every page being built, the first background task - which no
+# static test can reach. See "Open the window" in .github/workflows/ci.yml.
+$script:SmokeTest = $env:PCTOOLS_SMOKE_TEST -eq '1'
+$script:SmokeErrors = New-Object System.Collections.Generic.List[string]
+
 #region Bootstrap
 
 # WinForms needs a single-threaded apartment. Windows PowerShell 5.1 gives us
@@ -338,6 +346,10 @@ function Write-ShellLog {
         Level     = $Level
         Message   = $Message
     })
+
+    if ($script:SmokeTest -and $Level -eq 'ERROR') {
+        [void]$script:SmokeErrors.Add($Message)
+    }
 }
 
 #endregion
@@ -423,7 +435,14 @@ function Complete-ShellTask {
     param([Parameter(Mandatory)]$Task)
 
     try {
-        $result = $Task.Shell.EndInvoke($Task.Handle)
+        # EndInvoke returns a PSDataCollection, not what the task returned.
+        # Under Windows PowerShell 5.1 with strict mode, reading a property
+        # through it failed: the dashboard's $state.Adapters threw "property
+        # cannot be found" although the object had it. Hand callbacks what the
+        # task produced: one object as itself, otherwise a plain array (empty
+        # when there was no output, so @($x) in a callback stays empty).
+        $output = @($Task.Shell.EndInvoke($Task.Handle))
+        $result = if ($output.Count -eq 1) { $output[0] } else { , $output }
 
         $errors = @($Task.Shell.Streams.Error)
         foreach ($record in $errors) {
@@ -2374,7 +2393,7 @@ $form.Add_FormClosing({
     # shadowing an automatic variable in a param block invites a confusing bug.
     param($closingSender, $closingArgs)
 
-    if ($script:Sync.Busy) {
+    if ($script:Sync.Busy -and -not $script:SmokeTest) {
         $answer = [System.Windows.Forms.MessageBox]::Show(
             "A task is still running.`r`n`r`nClosing now may leave it half-finished. Close anyway?",
             'PC Tools', 'YesNo', 'Warning')
@@ -2395,8 +2414,50 @@ $form.Add_FormClosing({
     try { $script:Pool.Close(); $script:Pool.Dispose() } catch { }
 })
 
+if ($script:SmokeTest) {
+    # Any UI-thread exception would otherwise raise WinForms' error dialog,
+    # which nobody is there to click on a CI runner.
+    [System.Windows.Forms.Application]::add_ThreadException({
+        param($threadSender, $threadArgs)
+        [void]$script:SmokeErrors.Add("UI thread: $($threadArgs.Exception.Message)")
+        $form.Close()
+    })
+
+    $script:SmokeClock = [System.Diagnostics.Stopwatch]::StartNew()
+    $smokeTimer = New-Object System.Windows.Forms.Timer
+    $smokeTimer.Interval = 250
+    $smokeTimer.Add_Tick({
+        $settled = -not $script:Sync.Busy -and $script:Sync.Tasks.Count -eq 0
+        $elapsed = $script:SmokeClock.Elapsed.TotalSeconds
+
+        if ($settled -and $elapsed -ge 2) {
+            $smokeTimer.Stop()
+            $form.Close()
+        }
+        elseif ($elapsed -ge 120) {
+            $smokeTimer.Stop()
+            [void]$script:SmokeErrors.Add('The startup task was still running after 120 seconds.')
+            $form.Close()
+        }
+    })
+
+    # Registered after the startup handler above, so it runs second and the
+    # first background task is already queued when the clock starts.
+    $form.Add_Shown({ $smokeTimer.Start() })
+}
+
 [void]$form.ResumeLayout($true)
 [void]$form.ShowDialog()
 $form.Dispose()
+
+if ($script:SmokeTest) {
+    if ($script:SmokeErrors.Count -gt 0) {
+        # A terminating error, not `exit 1`: under -File it still ends the
+        # process with exit code 1, and it also works when the file is run
+        # some other way.
+        throw "Smoke test failed:`n - $($script:SmokeErrors -join "`n - ")"
+    }
+    [Console]::Out.WriteLine("Smoke test passed: the window opened, finished its startup work and closed in $([int]$script:SmokeClock.Elapsed.TotalSeconds)s.")
+}
 
 #endregion

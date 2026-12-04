@@ -204,3 +204,14 @@ jobs:
           if (-not (Test-Path $shim)) { Write-Warning "The pctools shim was not found at $shim." }
 
           Write-Host "PCTools $($module.Version) installed and working: $($exported.Count) commands."
+
+      # The installed window, opened the way `pctools` opens it. Both 0.5.0 and
+      # 0.5.1 passed every step above with a window that would not open.
+      - name: Open the installed window
+        shell: powershell
+        timeout-minutes: 6
+        env:
+          PCTOOLS_SMOKE_TEST: '1'
+        run: |
+          Import-Module PCTools -RequiredVersion $env:VERSION -ErrorAction Stop
+          Start-PCTools
