@@ -46,6 +46,7 @@ $ErrorActionPreference = 'Stop'
 # static test can reach. See "Open the window" in .github/workflows/ci.yml.
 $script:SmokeTest = $env:PCTOOLS_SMOKE_TEST -eq '1'
 $script:SmokeErrors = New-Object System.Collections.Generic.List[string]
+$script:SmokeLog = New-Object System.Collections.Generic.List[string]
 
 #region Bootstrap
 
@@ -347,8 +348,9 @@ function Write-ShellLog {
         Message   = $Message
     })
 
-    if ($script:SmokeTest -and $Level -eq 'ERROR') {
-        [void]$script:SmokeErrors.Add($Message)
+    if ($script:SmokeTest) {
+        if ($Level -eq 'ERROR') { [void]$script:SmokeErrors.Add($Message) }
+        [void]$script:SmokeLog.Add("[$Level] $Message")
     }
 }
 
@@ -2307,6 +2309,9 @@ $logTimer.Add_Tick({
     while ($batch.Count -lt 100 -and $script:Sync.LogQueue.TryDequeue([ref]$entry)) {
         if ($entry) { $batch.Add($entry) }
     }
+    if ($script:SmokeTest) {
+        foreach ($item in $batch) { [void]$script:SmokeLog.Add("(pane) [$($item.Level)] $($item.Message)") }
+    }
     if ($batch.Count -eq 0) { return }
 
     $grid.BeginUpdate()
@@ -2464,6 +2469,9 @@ if ($script:SmokeTest) {
         # A terminating error, not `exit 1`: under -File it still ends the
         # process with exit code 1, and it also works when the file is run
         # some other way.
+        # The whole log, so a failure on a CI runner can be diagnosed from
+        # the job output alone.
+        [Console]::Error.WriteLine("Window log:`n  $($script:SmokeLog -join "`n  ")")
         throw "Smoke test failed:`n - $($script:SmokeErrors -join "`n - ")"
     }
     [Console]::Out.WriteLine("Smoke test passed: the window opened, finished its startup work and closed in $([int]$script:SmokeClock.Elapsed.TotalSeconds)s.")
