@@ -184,6 +184,15 @@ Describe 'Shell structure' {
         $script:ShellText | Should -Not -Match '\$result = \$Task\.Shell\.EndInvoke'
     }
 
+    It 'sends task bodies to the runspace pool as text, not as ScriptBlocks' {
+        # A ScriptBlock stays bound to the runspace that made it. Run on a pool
+        # thread it raced the window over its session state and sometimes
+        # ended with "Stack empty" after the window closed.
+        $script:ShellText | Should -Match 'AddArgument\(\$Script\.ToString\(\)\)'
+        $script:ShellText | Should -Match '\$Body = \[scriptblock\]::Create\(\$BodyText\)'
+        $script:ShellText | Should -Not -Match 'AddArgument\(\$Script\)\.'
+    }
+
     It 'has a smoke-test mode that can never wait on a dialog' {
         # CI has nobody to click "Close anyway?" or WinForms' error box.
         $script:ShellText | Should -Match "PCTOOLS_SMOKE_TEST"

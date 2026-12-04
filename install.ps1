@@ -6,7 +6,7 @@
 .DESCRIPTION
     The one-command install:
 
-        irm https://raw.githubusercontent.com/likeBloodMoon/pc-powershelltools/v0.5.2/install.ps1 | iex
+        irm https://raw.githubusercontent.com/likeBloodMoon/pc-powershelltools/v0.5.3/install.ps1 | iex
 
     Note the tag in that URL. It is not 'main' on purpose: pinning to a tag
     means the code you run is a specific reviewed release rather than whatever
@@ -51,10 +51,10 @@
     requested release over whatever is there, so it changes nothing.
 
 .EXAMPLE
-    irm https://raw.githubusercontent.com/likeBloodMoon/pc-powershelltools/v0.5.2/install.ps1 | iex
+    irm https://raw.githubusercontent.com/likeBloodMoon/pc-powershelltools/v0.5.3/install.ps1 | iex
 
 .EXAMPLE
-    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/likeBloodMoon/pc-powershelltools/v0.5.2/install.ps1))) -NoLaunch
+    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/likeBloodMoon/pc-powershelltools/v0.5.3/install.ps1))) -NoLaunch
 
     Passing arguments through a piped-to-iex script needs this form; `iex`
     itself has nowhere to put them.
