@@ -7,7 +7,7 @@ function Start-PCTools {
         The GUI ships inside the module, so this works straight after the
         one-command install with nothing else downloaded:
 
-            irm https://raw.githubusercontent.com/likeBloodMoon/pc-powershelltools/v0.5.2/install.ps1 | iex
+            irm https://raw.githubusercontent.com/likeBloodMoon/pc-powershelltools/v0.5.3/install.ps1 | iex
             Start-PCTools
 
         The window runs in its own Windows PowerShell process, started in this

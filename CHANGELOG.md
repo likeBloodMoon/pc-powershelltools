@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Nothing yet.
 
+## [0.5.3] - 2026-12-04
+
+### Fixed
+
+- Closing the window sometimes ended in "Stack empty" followed by "The PC Tools
+  window exited with code 1". Task bodies were handed to the background
+  runspaces as ScriptBlocks, which stay bound to the window's runspace, so a
+  pool thread pushed and popped scopes on the window's session state while the
+  window used it. Bodies now go over as text and are rebuilt in the runspace
+  that runs them. Found when the new CI smoke test failed on main.
+
+### Changed
+
+- CI opens and closes the window twenty times per run instead of twice, so a
+  shutdown race like this one has more chances to show up.
+
 ## [0.5.2] - 2026-11-17
 
 ### Fixed

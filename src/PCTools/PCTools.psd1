@@ -1,6 +1,6 @@
 @{
     RootModule        = 'PCTools.psm1'
-    ModuleVersion     = '0.5.2'
+    ModuleVersion     = '0.5.3'
     GUID              = '6f3c0a58-1d2e-4a7b-9c34-8e5f2b7d41a9'
     Author            = 'likeBloodMoon'
     CompanyName       = 'likeBloodMoon'
@@ -126,6 +126,12 @@
             LicenseUri   = 'https://github.com/likeBloodMoon/pc-powershelltools/blob/main/LICENSE'
             ProjectUri   = 'https://github.com/likeBloodMoon/pc-powershelltools'
             ReleaseNotes = @'
+0.5.3 - closing the window no longer ends in an error.
+
+- Background tasks now run their own copy of each task body. Sharing the
+  window's copy across threads sometimes ended a run with "Stack empty" and
+  "The PC Tools window exited with code 1" after the window had closed.
+
 0.5.2 - the window opens.
 
 - Start-PCTools runs the window in its own powershell.exe. Run inside the

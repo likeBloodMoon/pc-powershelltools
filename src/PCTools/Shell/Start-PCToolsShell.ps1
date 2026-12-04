@@ -389,9 +389,12 @@ function Start-ShellTask {
     Write-ShellLog -Level INFO -Message "Started: $Name"
 
     $wrapper = {
-        param($ModulePath, $Body, $BodyArguments, $SharedState)
+        param($ModulePath, $BodyText, $BodyArguments, $SharedState)
 
         Import-Module $ModulePath -Force -ErrorAction Stop
+
+        # Rebuilt here from text so it belongs to this runspace. See below.
+        $Body = [scriptblock]::Create($BodyText)
 
         # Bridge module logging into the shell's log pane.
         $sinkId = Register-PCLogSink {
@@ -411,11 +414,17 @@ function Start-ShellTask {
         }
     }
 
+    # The body goes over as text, never as the ScriptBlock itself. A
+    # ScriptBlock stays bound to the runspace that created it, so running it
+    # on a pool thread pushed and popped scopes on the window's own session
+    # state while the window was using it. That race now and then ended a run
+    # with "Stack empty" after the window had closed. Bodies take everything
+    # they need from -Arguments, so nothing is lost.
     $shell = [powershell]::Create()
     $shell.RunspacePool = $script:Pool
     $null = $shell.AddScript($wrapper).
         AddArgument($script:ModulePath).
-        AddArgument($Script).
+        AddArgument($Script.ToString()).
         AddArgument($Arguments).
         AddArgument($script:Sync)
 
