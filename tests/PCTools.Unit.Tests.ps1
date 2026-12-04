@@ -37,6 +37,72 @@ Describe 'Format-PCByteSize' {
     }
 }
 
+Describe 'Select-PCPropertyValue' {
+
+    # The module runs under strict mode, where $x.Missing and $null.Anything
+    # throw. This is what Get-PCNetworkAdapter reads optional members through.
+
+    It 'returns the value when the property exists' {
+        & $script:Module { Select-PCPropertyValue ([pscustomobject]@{ A = 1 }) 'A' } | Should -Be 1
+    }
+
+    It 'returns nothing for null input, a missing property or a null value' {
+        & $script:Module {
+            @(
+                Select-PCPropertyValue $null 'A'
+                Select-PCPropertyValue ([pscustomobject]@{ B = 1 }) 'A'
+                Select-PCPropertyValue ([pscustomobject]@{ A = $null }) 'A'
+            ).Count
+        } | Should -Be 0
+    }
+
+    It 'reads through every item of a collection and unrolls collection values' {
+        & $script:Module {
+            $items = @(
+                [pscustomobject]@{ A = 1 }
+                $null
+                [pscustomobject]@{ B = 2 }
+                [pscustomobject]@{ A = @(3, 4) }
+            )
+            @(Select-PCPropertyValue $items 'A') -join ','
+        } | Should -Be '1,3,4'
+    }
+}
+
+Describe 'Get-PCNetworkAdapter' -Skip:($env:OS -ne 'Windows_NT') {
+
+    It 'lists an adapter whose IP configuration has no IPv6 address, gateway or DNS' {
+        # On a CI runner this failed with "The property 'IPAddress' cannot be
+        # found on this object" and the dashboard lost every adapter.
+        Mock -ModuleName PCTools Get-NetAdapter {
+            [pscustomobject]@{
+                Name = 'Ethernet'; ifIndex = 7; InterfaceDescription = 'Test NIC'
+                Status = 'Up'; LinkSpeed = '1 Gbps'; MacAddress = '00-11-22-33-44-55'
+            }
+        }
+        Mock -ModuleName PCTools Get-NetIPConfiguration {
+            [pscustomobject]@{
+                InterfaceIndex     = 7
+                IPv4Address        = @([pscustomobject]@{ IPAddress = '10.0.0.5'; PrefixLength = 24 })
+                IPv6Address        = $null
+                IPv4DefaultGateway = $null
+            }
+        }
+        Mock -ModuleName PCTools Get-NetIPInterface {
+            [pscustomobject]@{ InterfaceIndex = 7; Dhcp = 'Enabled' }
+        }
+
+        $adapter = @(Get-PCNetworkAdapter)
+        $adapter.Count | Should -Be 1
+        $adapter[0].IPv4Address | Should -Be '10.0.0.5'
+        $adapter[0].PrefixLength | Should -Be 24
+        $adapter[0].IPv6Address | Should -Be ''
+        $adapter[0].Gateway | Should -Be ''
+        $adapter[0].DnsServers | Should -Be ''
+        $adapter[0].Dhcp | Should -BeTrue
+    }
+}
+
 Describe 'Subnet mask conversion' {
 
     It 'converts <Mask> to /<Prefix>' -ForEach @(

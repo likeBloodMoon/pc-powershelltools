@@ -19,6 +19,11 @@ Nothing yet.
   pool thread pushed and popped scopes on the window's session state while the
   window used it. Bodies now go over as text and are rebuilt in the runspace
   that runs them. Found when the new CI smoke test failed on main.
+- The dashboard's adapter and drive lists stayed empty on machines with an
+  adapter that has no IPv6 address, gateway or DNS server: Get-PCNetworkAdapter
+  read `.IPv6Address.IPAddress` through an unset member, which throws under the
+  module's strict mode ("The property 'IPAddress' cannot be found"), and the
+  whole "Read this PC" task failed. Those members are now read null-safely.
 
 ### Changed
 

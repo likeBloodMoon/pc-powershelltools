@@ -76,6 +76,8 @@ function Get-PCNetworkAdapter {
         $isDhcp = $null
         if ($dhcpByIndex.ContainsKey($index)) { $isDhcp = $dhcpByIndex[$index] }
 
+        $ipv4 = @(Select-PCPropertyValue $config 'IPv4Address')
+
         [pscustomobject]@{
             PSTypeName           = 'PCTools.NetworkAdapter'
             Name                 = $adapter.Name
@@ -84,11 +86,16 @@ function Get-PCNetworkAdapter {
             Status               = $adapter.Status
             LinkSpeed            = $adapter.LinkSpeed
             MacAddress           = $adapter.MacAddress
-            IPv4Address          = if ($config) { ($config.IPv4Address.IPAddress) -join ', ' } else { '' }
-            IPv6Address          = if ($config) { ($config.IPv6Address.IPAddress) -join ', ' } else { '' }
-            PrefixLength         = if ($config -and $config.IPv4Address) { @($config.IPv4Address)[0].PrefixLength } else { $null }
-            Gateway              = if ($config) { ($config.IPv4DefaultGateway.NextHop) -join ', ' } else { '' }
-            DnsServers           = if ($config) { ($config.DnsServer | Where-Object AddressFamily -eq 2 | ForEach-Object ServerAddresses) -join ', ' } else { '' }
+            # Adapters without an address, gateway or DNS server leave those
+            # members unset; a plain $config.IPv6Address.IPAddress then throws
+            # under strict mode and loses every adapter.
+            IPv4Address          = @(Select-PCPropertyValue $ipv4 'IPAddress') -join ', '
+            IPv6Address          = @(Select-PCPropertyValue (Select-PCPropertyValue $config 'IPv6Address') 'IPAddress') -join ', '
+            PrefixLength         = @(Select-PCPropertyValue $ipv4 'PrefixLength') | Select-Object -First 1
+            Gateway              = @(Select-PCPropertyValue (Select-PCPropertyValue $config 'IPv4DefaultGateway') 'NextHop') -join ', '
+            DnsServers           = @(Select-PCPropertyValue $config 'DnsServer' |
+                                     Where-Object { @(Select-PCPropertyValue $_ 'AddressFamily') -contains 2 } |
+                                     ForEach-Object { Select-PCPropertyValue $_ 'ServerAddresses' }) -join ', '
             Dhcp                 = $isDhcp
         }
     }

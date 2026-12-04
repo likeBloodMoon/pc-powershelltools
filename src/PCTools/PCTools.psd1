@@ -131,6 +131,8 @@
 - Background tasks now run their own copy of each task body. Sharing the
   window's copy across threads sometimes ended a run with "Stack empty" and
   "The PC Tools window exited with code 1" after the window had closed.
+- Get-PCNetworkAdapter no longer fails on an adapter without an IPv6
+  address, gateway or DNS server, which emptied the dashboard.
 
 0.5.2 - the window opens.
 
